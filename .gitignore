@@ -1,0 +1,26 @@
+# big local artifacts — recreated by INSTALL.bat / downloaded in-app
+.venv/
+Models/
+ComfyUI/
+outputs/
+build/
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# local logs and temp files
+scripts/tmp/
+scripts/*.log
+scripts/app.pid
+logs_app_test.txt
+
+# legacy one-off helpers, superseded by INSTALL.bat / fetch_models.py
+scripts/hfdl/
+scripts/hfdl2/
+scripts/dl_*.py
+scripts/install_deps.bat
+scripts/install_comfy.bat
+scripts/install_log.txt
+scripts/*.exe

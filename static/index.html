@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Media Studio — D:\VIDEO</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161b24; --panel2: #1d2430; --line: #2a3342;
+    --text: #dbe2ee; --dim: #8b96a8; --accent: #4f8cff; --ok: #3fb96f; --warn: #e0a13c; --err: #e05c5c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 22px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0; }
+  .badge { background: var(--panel2); border: 1px solid var(--line); color: var(--dim);
+           padding: 2px 10px; border-radius: 20px; font-size: 12px; }
+  main { display: grid; grid-template-columns: 380px 1fr; gap: 18px; padding: 18px 22px;
+         max-width: 1500px; margin: 0 auto; }
+  main.hide-models { grid-template-columns: 1fr; max-width: 1200px; margin: 0 auto; }
+  main.hide-models #settingsPanel { display: none; }
+  main.hide-outputs #gallery { display: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+           padding: 16px; }
+  .panel h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase;
+              letter-spacing: .08em; color: var(--dim); }
+  /* models */
+  .model { border: 1px solid var(--line); background: var(--panel2); border-radius: 8px;
+           padding: 12px; margin-bottom: 10px; }
+  .model .row { display: flex; align-items: center; gap: 8px; }
+  .model b { font-size: 14px; }
+  .tag { font-size: 11px; padding: 1px 8px; border-radius: 12px; font-weight: 600; }
+  .tag.image { background: #24406b; color: #9ec2ff; }
+  .tag.video { background: #5a3a20; color: #ffc38f; }
+  .tag.ok    { background: #1d4430; color: #7fe0a8; }
+  .tag.err   { background: #55272a; color: #ff9e9e; }
+  .model .desc { color: var(--dim); font-size: 12.5px; margin: 6px 0; }
+  .model .meta { color: var(--dim); font-size: 12px; }
+  .btn { background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+         padding: 8px 16px; font-size: 13.5px; cursor: pointer; font-weight: 600; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { background: #33405a; color: #7484a0; cursor: not-allowed; }
+  .btn.ghost { background: var(--panel2); border: 1px solid var(--line); color: var(--text); }
+  .btn.small { padding: 4px 10px; font-size: 12px; }
+  .pbar { height: 8px; background: #0a0d12; border-radius: 6px; overflow: hidden; margin-top: 8px; }
+  .pbar > div { height: 100%; background: var(--accent); width: 0; transition: width .5s; }
+  /* generation */
+  label { display: block; color: var(--dim); font-size: 13px; margin: 10px 0 4px; }
+  textarea, input[type=text], input[type=number], select {
+    width: 100%; background: #0e1218; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px 10px; font: inherit; }
+  textarea { min-height: 64px; resize: vertical; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .gpuBar { height: 10px; border-radius: 5px; background: #2a3140; overflow: hidden; margin: 6px 0 4px; }
+  .gpuBar > div { height: 100%; width: 0%; background: linear-gradient(90deg, #3fa34d, #59b96b); transition: width .15s; }
+  /* foldable settings sections */
+  details.acc { border-top: 1px solid var(--line); margin-top: 6px; }
+  details.acc summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 10px 0 5px;
+                        list-style: none; user-select: none; }
+  details.acc summary::-webkit-details-marker { display: none; }
+  details.acc summary::after { content: '▸'; float: right; color: var(--dim); transition: transform .15s; }
+  details.acc[open] summary::after { transform: rotate(90deg); }
+  details.acc details.acc > div { padding-left: 12px; }
+  /* simple mode (school): hide everything technical behind ⚙ Advanced */
+  body.simple .adv, body.simple .adv-row { display: none !important; }
+  body:not(.simple) #stepsHint { display: none; }
+  #stepsHint { background: var(--panel2); border: 1px dashed var(--line); border-radius: 8px;
+               color: var(--dim); font-size: 13.5px; padding: 9px 12px; margin: 12px 0 2px; }
+  #prompt { min-height: 92px; font-size: 15px; }
+  /* live system stats chips */
+  .statsbar { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+          padding: 5px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #genBtn { width: 100%; margin-top: 14px; padding: 14px; font-size: 17px; }
+  .jobbox { margin-top: 12px; font-size: 13px; color: var(--dim); min-height: 20px; }
+  .jobbox.err { color: var(--err); }
+  .jobbox.ok  { color: var(--ok); }
+  .jobbox.warn { color: var(--warn, #e0a94a); }
+  /* latest result */
+  #latestMedia { margin-top: 10px; }
+  #latestMedia img, #latestMedia video {
+    width: 100%; max-height: 560px; display: block; margin: 0 auto;
+    background: #000; border-radius: 8px; object-fit: contain; }
+  #latestMeta { color: var(--dim); font-size: 12.5px; margin-top: 8px; }
+  #latestMeta a { color: var(--accent); text-decoration: none; }
+  /* gallery */
+  #gallery { margin-top: 18px; }
+  .grid-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+                  gap: 12px; }
+  .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+          overflow: hidden; }
+  .card img, .card video { width: 100%; display: block; background: #000; max-height: 240px; object-fit: contain; cursor: zoom-in; }
+  .card .cap { padding: 8px 10px; font-size: 12px; color: var(--dim);
+               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .cap a { color: var(--text); text-decoration: none; }
+  .empty { color: var(--dim); padding: 24px; text-align: center; }
+  .hint { color: var(--dim); font-size: 12px; }
+  /* standalone viewer (lightbox) */
+  #lightbox { position: fixed; inset: 0; background: rgba(4, 7, 11, .9); display: none;
+              z-index: 100; align-items: center; justify-content: center;
+              flex-direction: column; gap: 12px; padding: 24px; }
+  #lightbox.open { display: flex; }
+  #lightbox img, #lightbox video { max-width: 94vw; max-height: 84vh; border-radius: 8px;
+                                   background: #000; box-shadow: 0 10px 50px #000; }
+  #lightbox .lb-cap { color: var(--text); font-size: 13px; max-width: 90vw;
+                      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #lightbox .lb-cap a { color: var(--accent); margin-left: 14px; text-decoration: none; }
+  #lbClose { position: absolute; top: 12px; right: 20px; font-size: 28px; color: #fff;
+             background: none; border: 0; cursor: pointer; line-height: 1; }
+  #lbClose:hover { color: var(--err); }
+  #lbOpenWin { color: var(--accent); text-decoration: none; font-size: 13px; }
+  #latestMedia img, #latestMedia video { cursor: zoom-in; }
+  /* top tabs (Image / Video / Music) — big pills, easy to hit */
+  #tabs { display: flex; gap: 8px; padding: 14px 16px 0; }
+  #tabs button { background: var(--panel2); color: var(--dim); border: 1px solid var(--line);
+                 border-radius: 10px; padding: 11px 26px;
+                 font-size: 15px; font-weight: 600; cursor: pointer; }
+  #tabs button:hover { color: var(--text); border-color: var(--dim); }
+  #tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #tabs button.active:hover { color: #fff; }
+  /* Hugging Face browser modal */
+  #hfModal { position: fixed; inset: 0; background: rgba(4, 7, 11, .85); display: none;
+             z-index: 90; align-items: flex-start; justify-content: center; padding: 4vh 16px; }
+  #hfModal.open { display: flex; }
+  #hfBox { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+           width: min(860px, 96vw); max-height: 90vh; overflow: auto; padding: 16px 18px; }
+  #hfBox h2 { margin: 0 0 10px; font-size: 17px; }
+  .hfRow { display: flex; gap: 8px; margin-bottom: 10px; }
+  .hfRepo { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px;
+            margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+  .hfRepo b { font-size: 13.5px; }
+  .hfRepo .meta { color: var(--dim); font-size: 12px; }
+  .hfFile { display: flex; align-items: center; gap: 8px; padding: 3px 2px; font-size: 13px; }
+  .hfFile .sz { color: var(--dim); font-variant-numeric: tabular-nums; }
+  audio { width: 100%; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>&#127916; AI Media Studio</h1>
+  <span class="badge">D:\VIDEO</span>
+  <span class="badge" id="hwBadge" title="Detected GPU, its VRAM, and the RAM/VRAM limits used to filter which models are offered">hardware…</span>
+  <span class="badge" id="loadedBadge" title="Status of the ComfyUI backend (auto-started with the app) and how many jobs are queued or running">backend: checking…</span>
+  <span style="flex:1"></span>
+  <button class="btn small" id="modeBtn" onclick="toggleMode()" title="Simple mode shows only the essentials — ideal for school. Advanced mode reveals negative prompt, quality steps, model management, custom GGUF and seed.">🎓 Mode: Simple</button>
+  <button class="btn ghost small" onclick="openHf()" title="Search Hugging Face, inspect a repo's files and download a model straight into D:\VIDEO\Models">🌐 Hugging Face</button>
+  <button class="btn ghost small" onclick="openFolder()" title="Opens D:\VIDEO\outputs — all generated images and videos — in Windows Explorer">📁 Output folder</button>
+  <button class="btn ghost small" id="toggleModelsBtn" onclick="toggleModels()" title="Collapse or expand the models panel on the left">◀ Hide models</button>
+  <button class="btn ghost small" id="toggleOutputsBtn" onclick="toggleOutputs()" title="Collapse or expand the outputs gallery below">◀ Hide outputs</button>
+</header>
+
+<nav id="tabs" title="Each tab is its own generator with its own settings.">
+  <button id="tabbtn-image" class="active" onclick="switchTab('image')" title="Text → picture (SD 1.5 GGUF)">🖼 Image</button>
+  <button id="tabbtn-video" onclick="switchTab('video')" title="Text → video (Wan 2.1 GGUF)">🎬 Video</button>
+  <button id="tabbtn-music" onclick="switchTab('music')" title="Text → music (Meta MusicGen)">🎵 Music</button>
+  <button id="tabbtn-melody" onclick="switchTab('melody')" title="Text → melody as notes (ChatMusician GGUF, rendered to audio + MIDI)">🎼 Melody</button>
+  <button id="tabbtn-sfx" onclick="switchTab('sfx')" title="Text → sound effects: kicks, drum hits, one-shots (Stable Audio Open)">🥁 SFX</button>
+</nav>
+
+<main>
+  <!-- LEFT: all settings, foldable by category -->
+  <section class="panel" id="settingsPanel">
+    <label title="Pick the model to generate with. Installed models show a size on disk; custom GGUFs you added are marked CUSTOM.">Model</label>
+    <select id="modelSel" onchange="onModelChange()"></select>
+
+    <div id="stepsHint">1 · describe what you want below &nbsp;→&nbsp; 2 · press <b>Generate</b> &nbsp;→&nbsp; 3 · your result appears on the right (older files in Outputs)</div>
+
+    <details class="acc" open id="grp-prompt">
+      <summary title="What to generate. Be specific: subject, style, instruments, mood, bpm.">Prompt</summary>
+      <div>
+        <textarea id="prompt" title="Describe what you want to generate. Be specific: subject, style, instruments, mood, bpm." placeholder="describe what to generate…"></textarea>
+        <div id="sfxPresets" style="display:none; flex-wrap:wrap; gap:6px; margin-top:8px">
+          <button class="btn ghost small preset" onclick="sfxPreset(this, 'warm analog synth bassline loop, 120 bpm, synthwave, detuned saw lead', 8)">🎹 Bassline loop</button>
+          <button class="btn ghost small preset" onclick="sfxPreset(this, 'lush analog synth pad chord, warm filter sweep, ambient one shot', 6)">🌊 Synth pad</button>
+          <button class="btn ghost small preset" onclick="sfxPreset(this, 'arpeggiated synth loop, plucky sequence, 128 bpm, techno', 8)">🎛 Arp loop</button>
+          <button class="btn ghost small preset" onclick="sfxPreset(this, 'punchy drum loop, 120 bpm, tight kick and crisp hi-hats', 8)">🥁 Drum loop</button>
+          <button class="btn ghost small preset" onclick="sfxPreset(this, 'punchy hardstyle kick drum hit, distorted, pounding', 3)">⚡ Hardstyle kick</button>
+          <button class="btn ghost small preset" onclick="sfxPreset(this, 'deep 808 bass one shot, sub, clean', 2)">🎸 808 one-shot</button>
+          <button class="btn ghost small preset" onclick="sfxPreset(this, 'cinematic riser, rising tension sweep into impact hit', 6)">🔊 Riser</button>
+          <button class="btn ghost small preset" onclick="sfxPreset(this, 'retro synthwave lead melody, gated reverb, 100 bpm loop', 8)">📻 Synthwave lead</button>
+          <button class="btn ghost small preset" onclick="sfxPreset(this, 'rainy forest ambience, birdsong, distant thunder', 12)">🌧 Ambience</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="acc" open>
+      <summary title="Size and duration of the output.">Output</summary>
+      <div>
+        <div class="grid">
+          <div id="sub-res">
+            <label title="Output size in pixels. Up to ~832 px SD 1.5 samples directly; bigger sizes use an automatic hires-fix (native sample, then latent upscale + refine passes) so large images come out sharp instead of blobby.">Resolution</label>
+            <select id="resolution" title="Output size in pixels."></select>
+          </div>
+          <div id="sub-frames">
+            <label id="lenLabel" title="Video length in frames. 16 frames = 1 second at 16 fps. Length must be 4k+1 frames — the app snaps your choice to the nearest valid one. Longer = much slower.">Length (video)</label>
+            <select id="frames" title="Video length. 60 s (961 frames) is possible but takes hours on this GPU."></select>
+          </div>
+        </div>
+        <div id="sub-fps">
+          <label title="Playback speed of the generated video in frames per second. Wan generates at 16 fps natively; changing fps only changes playback speed, not the amount generated.">FPS (video)</label>
+          <input type="number" id="fps" value="16" min="8" max="24" title="Video playback speed (frames per second). Wan generates at 16 fps.">
+        </div>
+      </div>
+    </details>
+
+    <details class="acc" open id="grp-music" style="display:none">
+      <summary title="MusicGen settings: length of the track and how strictly it follows the prompt.">Music</summary>
+      <div>
+        <label title="Length of the generated track in seconds (1–30 s). Longer takes proportionally longer to render.">Duration <span class="hint" id="durHint"></span></label>
+        <input type="range" id="durSlider" min="1" max="30" step="1" value="10" style="width:100%; accent-color:#4a9eff; cursor:pointer"
+               title="Track length in seconds (1–30)."
+               oninput="$('durHint').textContent = this.value + ' s'">
+        <div class="adv-row">
+        <label title="How strictly the model follows your text. Higher = closer to the description, lower = more creative/varied. 3 is a good default.">Guidance <span class="hint" id="guidHint"></span></label>
+        <input type="range" id="guidSlider" min="1" max="10" step="0.5" value="3" style="width:100%; accent-color:#4a9eff; cursor:pointer"
+               title="Prompt adherence. 3 = balanced."
+               oninput="$('guidHint').textContent = this.value">
+        </div>
+        <div class="adv-row">
+        <label title="Sampling: how many of the most likely tokens it may pick from. 250 (max) = best quality; lower = more random. 0 = default sampling.">Top-K <span class="hint" id="topkHint"></span></label>
+        <input type="range" id="topkSlider" min="0" max="250" step="10" value="250" style="width:100%; accent-color:#4a9eff; cursor:pointer"
+               title="Token sampling pool. 250 = recommended."
+               oninput="$('topkHint').textContent = this.value === '0' ? 'default' : this.value">
+        </div>
+        <div class="meta" style="color:var(--dim); font-size:12px; margin-top:8px" id="musicNote"></div>
+      </div>
+    </details>
+
+    <details class="acc" open id="grp-melody" style="display:none">
+      <summary title="ChatMusician settings: length of the composition and how free vs. strict the sampling is.">Melody</summary>
+      <div>
+        <label title="How many tokens the model may write. A full tune needs roughly 800–2000 tokens; more tokens = longer/more elaborate melody.">Length <span class="hint" id="tokHint"></span></label>
+        <input type="range" id="tokSlider" min="256" max="4096" step="128" value="1536" style="width:100%; accent-color:#4a9eff; cursor:pointer"
+               title="Max composition length in tokens (256–4096)."
+               oninput="$('tokHint').textContent = this.value + ' tokens'">
+        <div class="adv-row">
+        <label title="Creativity. Low = safe, repetitive; high = adventurous, more mistakes. 0.8 works well.">Temperature <span class="hint" id="tempHint"></span></label>
+        <input type="range" id="tempSlider" min="0.1" max="1.5" step="0.05" value="0.8" style="width:100%; accent-color:#4a9eff; cursor:pointer"
+               title="Sampling temperature."
+               oninput="$('tempHint').textContent = this.value">
+        </div>
+        <div class="adv-row">
+        <label title="Nucleus sampling cutoff. 0.95 = recommended. Lower = more predictable.">Top-P <span class="hint" id="toppHint"></span></label>
+        <input type="range" id="toppSlider" min="0.1" max="1" step="0.05" value="0.95" style="width:100%; accent-color:#4a9eff; cursor:pointer"
+               title="Nucleus sampling probability mass."
+               oninput="$('toppHint').textContent = this.value">
+        </div>
+        <div class="meta" style="color:var(--dim); font-size:12px; margin-top:8px" id="melodyNote"></div>
+      </div>
+    </details>
+
+    <details class="acc" open id="grp-sfx" style="display:none">
+      <summary title="Stable Audio Open settings: length of the sound and sampling quality.">Sound effect</summary>
+      <div>
+        <label title="Length of the sound in seconds (1–47). One-shots like kicks work best at 1–4 s; loops at 8–12 s.">Duration <span class="hint" id="secHint"></span></label>
+        <input type="range" id="secSlider" min="1" max="47" step="1" value="8" style="width:100%; accent-color:#4a9eff; cursor:pointer"
+               title="Sound length in seconds (1–47)."
+               oninput="$('secHint').textContent = this.value + ' s'">
+        <div class="adv-row">
+        <label title="Denoising steps — the model's recommended quality setting is 100. Lower = faster but noisier.">Steps</label>
+        <input type="number" id="sfxSteps" value="100" min="10" max="150" title="Denoising steps. 100 = recommended quality.">
+        </div>
+        <div class="meta" style="color:var(--dim); font-size:12px; margin-top:8px" id="sfxNote"></div>
+      </div>
+    </details>
+
+    <details class="acc" open id="grp-performance">
+      <summary title="How much of the model runs in VRAM vs system RAM (LM Studio style offload).">Performance</summary>
+      <div>
+        <label title="Like LM Studio's GPU offload: how much of the model weights should stay in GPU VRAM (left, green) and how much is offloaded to system RAM (right, grey). This is the target split — during generation the live 'model placement' line under the preview shows what actually happened, because ComfyUI additionally streams any model that does not fit in free VRAM (the GPU also needs ~0.5–1 GB for activations and the VAE).">GPU offload <span class="hint" id="gpuSplitHint"></span></label>
+        <input type="range" id="gpuSlider" min="0" max="2" step="0.05" value="0"
+               style="width:100%; accent-color:#4a9eff; cursor:pointer"
+               title="Drag to choose how many GB of model weights go into VRAM. Right edge = whole model in VRAM (fastest). Left edge = everything in RAM (safest for 4 GB cards, slowest)."
+               oninput="renderGpuSplit()">
+        <div class="gpuBar" title="Green = model weights in VRAM, grey = offloaded to system RAM.">
+          <div id="gpuBarFill"></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:8px">
+          <span style="color:#59b96b" id="gpuVramTxt">GPU: —</span>
+          <span style="color:var(--dim)" id="gpuRamTxt">RAM: —</span>
+        </div>
+        <button class="btn ghost small" onclick="unloadModel()" title="Unloads models from GPU memory (VRAM) without closing the app. Use it if the GPU is needed by another program.">Free VRAM</button>
+      </div>
+    </details>
+
+    <details class="acc adv" id="grp-advanced">
+      <summary title="Everything technical — for advanced users: negative prompt, quality steps, model management, custom GGUF files, seed.">⚙ Advanced</summary>
+      <div>
+    <details class="acc" open id="grp-negative">
+      <summary title="Things to avoid in the result — recommended default is filled in automatically.">Negative prompt</summary>
+      <div>
+        <label id="negLabel" title="Things to avoid in the result. A recommended default for the selected model is filled in automatically — editing it is optional.">Negative prompt</label>
+        <textarea id="negPrompt" style="min-height:40px" title="Things to avoid in the result. A recommended default for this model is filled in — edit it freely."></textarea>
+      </div>
+    </details>
+
+    <details class="acc" id="grp-quality">
+      <summary title="Denoising steps — more steps = more detail but slower.">Quality</summary>
+      <div>
+        <label title="Denoising steps — how many refinement passes the AI makes. More steps = more detail but slower. The default is the recommended value for the selected model.">Steps</label>
+        <input type="number" id="steps" value="4" min="1" title="Denoising steps. SD 1.5: ~25. Wan video: ~20.">
+      </div>
+    </details>
+
+    <details class="acc">
+      <summary title="Installed models and your own GGUFs.">Models</summary>
+      <div>
+        <button class="btn ghost small" onclick="toggleCustomForm()" title="Load your own GGUF diffusion model (LM Studio style): pick the file, choose the family, it appears in the list">＋ Custom GGUF</button>
+        <div id="customForm" style="display:none" class="panel">
+          <b style="font-size:14px">Load your own GGUF</b>
+          <label title="Display name for the model in the list.">Name</label>
+          <input type="text" id="cusName" placeholder="e.g. My SD1.5 merge Q8" title="Display name for the model.">
+          <label title="Which pipeline the GGUF was made for. SD1.5-family GGUFs (SD 1.5, SD-Turbo merges) are image models; Wan GGUFs are video models. Wrong family = black/ garbage output.">Family</label>
+          <select id="cusFamily" title="SD1.5-family GGUF → image; Wan GGUF → video.">
+            <option value="sd15">Image — SD1.5-compatible GGUF</option>
+            <option value="wan">Video — Wan 2.1 GGUF</option>
+          </select>
+          <label title="Required. The main diffusion/transformer GGUF (the big file). Validated by GGUF magic bytes on upload.">Diffusion model (.gguf) *</label>
+          <input type="file" id="cusUnet" accept=".gguf" title="Required: the main diffusion/transformer GGUF.">
+          <label title="Optional. Text encoder (clip_l / umt5 GGUF or safetensors). Leave empty to reuse the built-in one of the selected family.">Text encoder (optional)</label>
+          <input type="file" id="cusClip" accept=".gguf,.safetensors" title="Optional: text encoder. Empty = built-in (clip_l for SD1.5, umt5-xxl for Wan).">
+          <label title="Optional. VAE decoder (safetensors). Leave empty to reuse the built-in one of the selected family.">VAE (optional)</label>
+          <input type="file" id="cusVae" accept=".gguf,.safetensors" title="Optional: VAE decoder. Empty = built-in for the family.">
+          <button class="btn" id="cusUploadBtn" onclick="uploadCustom()" title="Validates and copies the files into D:\VIDEO\Models, then registers the model — no download needed, files stay on your disk.">Add model</button>
+          <div class="pbar" id="cusPbar" style="display:none"><div id="cusPbarFill" style="width:0"></div></div>
+          <div class="jobbox" id="cusMsg" style="display:none"></div>
+        </div>
+        <div id="models">loading…</div>
+      </div>
+    </details>
+
+    <div id="grp-seed">
+      <label title="Random number that controls the result. Same seed + same settings = identical image/video/music. Leave empty for a new random one every time.">Seed <span class="hint">(empty = random)</span></label>
+      <input type="text" id="seed" placeholder="random" title="Same seed + same settings = identical result. Empty = random each time.">
+    </div>
+      </div>
+    </details>
+
+    <button class="btn" id="genBtn" onclick="generate()" title="Start generation. Progress and the live preview show in 'Currently generating'; the result appears in 'Latest generated' when finished.">✨ Generate</button>
+    <div class="jobbox" id="jobBox"></div>
+  </section>
+
+  <!-- RIGHT: currently generating + latest generated + live stats -->
+  <section>
+    <div class="panel" id="buildingPanel" style="display:none">
+      <h2 id="previewTitle">Currently generating…</h2>
+      <div id="buildingBox" style="display:block">
+        <div style="font-size:15px; margin: 6px 0 4px;" id="buildStage">starting…</div>
+        <div class="pbar" style="height:12px"><div id="buildBar" style="width:0"></div></div>
+        <div style="margin-top:8px">
+          <button class="btn ghost small" id="stopBtn" onclick="stopGeneration()"
+                  title="Interrupts the render in ComfyUI, then unloads the model from VRAM (frees memory).">■ Stop generating</button>
+        </div>
+        <div id="buildPreviewWrap" style="display:none; margin-top:8px; text-align:center;">
+          <img id="buildPreview" alt="live preview"
+               title="Live preview of the render in progress. It is an approximate decode of the latent while denoising — it sharpens as steps advance; the final image/video below may differ slightly."
+               style="max-width:100%; max-height:420px; border-radius:8px; box-shadow:0 2px 10px rgba(0,0,0,.35)">
+          <div style="color:var(--dim); font-size:12px; margin-top:4px" id="buildPreviewCap">live preview — approximate during denoising</div>
+        </div>
+        <div style="color:var(--dim); font-size:13px; margin-top:6px" id="buildEta">estimating time…</div>
+        <div style="color:var(--dim); font-size:12px; margin-top:2px" id="buildPlacement"
+             title="Real model placement read from the ComfyUI log while your job runs. ComfyUI streams any model that does not fit in free VRAM from system RAM — e.g. Wan's text encoder needs ~3.9 GB once dequantized, so on a 4 GB card it always runs from RAM while the transformer stays in VRAM.">model placement: —</div>
+      </div>
+    </div>
+
+    <div class="panel" id="latestPanel">
+      <h2>Latest generated <span class="hint" title="The most recent finished image or video. Older files are in the Outputs gallery below."></span></h2>
+      <div id="latestMedia"><div class="empty">Nothing generated yet.</div></div>
+      <div id="latestMeta"></div>
+    </div>
+
+    <div class="panel statsbar" id="sysStatsPanel" title="Live usage: GPU VRAM (dedicated), system RAM and CPU. Updates every ~1.5 s. During generation the VRAM number shows what the model render actually occupies.">
+      <span class="chip" id="statVram" title="Dedicated GPU memory in use / total (RTX 3050). Includes this app and anything else using the GPU.">VRAM —</span>
+      <span class="chip" id="statRam" title="System RAM in use / total (16 GB). Includes model parts offloaded from GPU.">RAM —</span>
+      <span class="chip" id="statCpu" title="Total CPU utilization across all cores.">CPU —</span>
+    </div>
+
+    <div class="panel" id="gallery">
+      <h2 title="All files you have generated, stored in D:\VIDEO\outputs\images and outputs\videos. Click a caption to open the file full size.">Outputs <span class="hint">(<span id="outCount">0</span> files in D:\VIDEO\outputs)</span>
+        <button class="btn ghost small" style="float:right" onclick="loadOutputs()" title="Reload the list of generated files from disk">Refresh</button></h2>
+      <div class="grid-gallery" id="outputs"><div class="empty">No outputs yet.</div></div>
+    </div>
+  </section>
+</main>
+
+<!-- Hugging Face browser -->
+<div id="hfModal" title="Click the dark area to close">
+  <div id="hfBox">
+    <h2>🌐 Hugging Face browser
+      <button class="btn ghost small" style="float:right" onclick="closeHf()" title="Close">✕ close</button></h2>
+    <div class="hfRow">
+      <input type="text" id="hfQuery" placeholder="search models… e.g. wan 2.1 gguf, sd 1.5, musicgen"
+             title="Search Hugging Face model repos." onkeydown="if(event.key==='Enter')hfSearch()">
+      <button class="btn" onclick="hfSearch()" title="Search huggingface.co">Search</button>
+    </div>
+    <div class="jobbox" id="hfMsg" style="display:none"></div>
+    <div id="hfResults"></div>
+    <div id="hfFiles"></div>
+  </div>
+</div>
+
+<!-- standalone viewer -->
+<div id="lightbox" title="Click the dark area or press Esc to close">
+  <button id="lbClose" title="Close (Esc)" onclick="closeViewer()">✕</button>
+  <div id="lbMedia"></div>
+  <div class="lb-cap"><span id="lbCap"></span><a id="lbOpenWin" href="#" target="_blank" title="Open this file in a separate browser window">open in separate window ↗</a></div>
+</div>
+
+<script>
+let MODELS = [];
+let CURRENT = null;
+let POLL = null;
+
+const $ = id => document.getElementById(id);
+
+/* ---------- hardware badge ---------- */
+async function loadHardware() {
+  try {
+    const hw = await (await fetch('/api/hardware')).json();
+    const gpu = hw.gpu ? `${hw.gpu} · ${hw.gpu_vram_gb} GB VRAM` : 'no GPU detected';
+    $('hwBadge').textContent = `${gpu} · limit ${hw.max_ram_gb} GB RAM / ${hw.max_vram_gb} GB VRAM`;
+  } catch (e) { $('hwBadge').textContent = 'hardware ?'; }
+}
+
+/* ---------- models ---------- */
+async function loadModels() {
+  MODELS = await (await fetch('/api/models')).json();
+  const box = $('models');
+  box.innerHTML = '';
+  for (const m of MODELS) {
+    const el = document.createElement('div');
+    el.className = 'model';
+    el.id = 'm_' + cssId(m.id);
+    const st = m.installed
+      ? `<span class="tag ok">installed ✓</span>`
+      : (m.status === 'downloading'
+          ? `<span class="tag image">downloading…</span>`
+          : (m.status === 'error' ? `<span class="tag err">error</span>` : ''));
+    const kindTip = m.kind === 'image' ? 'Image generator (text → picture)'
+                  : m.kind === 'music' ? 'Music generator (text → audio, MusicGen)'
+                  : m.kind === 'melody' ? 'Melody composer (text → notes → audio + MIDI, ChatMusician)'
+                  : m.kind === 'sfx' ? 'Sound effects (text → kick, drums, one-shots, Stable Audio Open)'
+                  : 'Text-to-video generator';
+    const kindTagCls = (m.kind === 'image' || m.kind === 'video') ? m.kind : 'image';
+    const cusTag = m.custom ? `<span class="tag" title="This model was added by you from your own GGUF files. It is registered in D:\\VIDEO\\Models\\custom_models.json." style="background:#3a4a6b">CUSTOM</span>` : '';
+    const del = m.custom
+      ? `<button class="btn ghost small" onclick="deleteCustom('${m.id}')" title="Remove this custom model from the list. The GGUF files stay on disk in D:\\VIDEO\\Models.">✕</button>` : '';
+    const dl = m.installed
+      ? `<span class="meta" title="All GGUF files of this model are on disk in D:\\VIDEO\\Models — generation runs fully offline">${m.downloaded_gb} GB on disk</span>`
+      : (m.status === 'downloading'
+          ? `<div class="pbar"><div style="width:${m.download_progress || 0}%"></div></div>
+             <div class="meta">${m.downloaded_gb || 0} / ${m.size_gb} GB</div>`
+          : `<button class="btn small" onclick="download('${m.id}')" title="Downloads ~${m.size_gb} GB of GGUF files into D:\\VIDEO\\Models. One-time; after that the app works offline.">⬇ Download (${m.size_gb} GB)</button>`);
+    el.innerHTML = `
+      <div class="row"><b title="${m.description}">${m.name}</b><span class="tag ${kindTagCls}" title="${kindTip}">${m.kind.toUpperCase()}</span>${cusTag}${st}
+        <span style="flex:1"></span>${del}${dl}</div>
+      <div class="desc">${m.description}</div>
+      <div class="meta" title="Estimated RAM/VRAM this model needs. If it exceeds your hardware it would not have been listed.">${m.license || 'custom'} · needs ≤${m.ram_gb} GB RAM, ≤${m.vram_gb} GB VRAM${m.error ? ' · ' + m.error : ''}</div>`;
+    box.appendChild(el);
+  }
+  fillModelSelect();
+}
+
+const cssId = s => s.replace(/[^A-Za-z0-9]/g, '_');
+
+/* ---------- custom GGUF upload ---------- */
+function toggleCustomForm() {
+  const f = $('customForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+
+function cusMsg(text, cls) {
+  const b = $('cusMsg');
+  b.textContent = text;
+  b.className = 'jobbox ' + (cls || '');
+  b.style.display = 'block';
+}
+
+function uploadCustom() {
+  const name = $('cusName').value.trim();
+  const family = $('cusFamily').value;
+  const unet = $('cusUnet').files[0];
+  if (!unet) { cusMsg('pick a diffusion model .gguf file', 'err'); return; }
+  const fd = new FormData();
+  fd.append('name', name || unet.name.replace(/\.gguf$/i, ''));
+  fd.append('family', family);
+  fd.append('unet', unet);
+  if ($('cusClip').files[0]) fd.append('clip', $('cusClip').files[0]);
+  if ($('cusVae').files[0]) fd.append('vae', $('cusVae').files[0]);
+
+  const btn = $('cusUploadBtn');
+  btn.disabled = true;
+  $('cusPbar').style.display = 'block';
+  cusMsg('uploading…');
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/custom-models');
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) {
+      const pct = Math.round(e.loaded / e.total * 100);
+      $('cusPbarFill').style.width = pct + '%';
+      cusMsg(`uploading… ${pct}%`);
+    }
+  };
+  xhr.onload = async () => {
+    btn.disabled = false;
+    let j = {};
+    try { j = JSON.parse(xhr.responseText); } catch (_) {}
+    if (xhr.status === 201) {
+      cusMsg(`added: ${j.name} (${j.size_gb} GB on disk)`, 'ok');
+      $('cusPbar').style.display = 'none';
+      $('cusName').value = ''; $('cusUnet').value = ''; $('cusClip').value = ''; $('cusVae').value = '';
+      await loadModels();
+      onModelChange();
+      setTimeout(() => { $('cusMsg').style.display = 'none'; toggleCustomForm(); }, 1200);
+    } else {
+      $('cusPbar').style.display = 'none';
+      cusMsg(j.error || `upload failed (${xhr.status})`, 'err');
+    }
+  };
+  xhr.onerror = () => { btn.disabled = false; $('cusPbar').style.display = 'none'; cusMsg('upload failed — connection error', 'err'); };
+  xhr.send(fd);
+}
+
+async function deleteCustom(id) {
+  if (!confirm('Remove this custom model from the list? The GGUF files stay on disk.')) return;
+  const r = await fetch('/api/custom-models/' + encodeURIComponent(id), {method: 'DELETE'});
+  if (!r.ok) { const j = await r.json().catch(() => ({})); alert(j.error || 'remove failed'); return; }
+  if (CURRENT && CURRENT.id === id) { CURRENT = null; $('previewTitle').textContent = 'Latest result'; }
+  loadModels();
+}
+
+async function download(id) {
+  const r = await fetch('/api/download', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({model_id: id})
+  });
+  const j = await r.json();
+  if (!r.ok) alert(j.error || 'download failed');
+  startPolling();
+  loadModels();
+}
+
+/* ---------- simple / advanced mode ---------- */
+function setMode(simple) {
+  document.body.classList.toggle('simple', !!simple);
+  const b = $('modeBtn');
+  if (b) b.textContent = simple ? '🎓 Mode: Simple' : '🛠 Mode: Advanced';
+  try { localStorage.setItem('mode', simple ? 'simple' : 'advanced'); } catch (e) {}
+}
+function toggleMode() { setMode(!document.body.classList.contains('simple')); }
+
+/* ---------- top tabs (Image / Video / Music) ---------- */
+let TAB = 'image';
+try { TAB = localStorage.getItem('tab') || 'image'; } catch (e) {}
+if (!['image', 'video', 'music', 'melody', 'sfx'].includes(TAB)) TAB = 'image';
+
+function switchTab(kind) {
+  TAB = kind;
+  try { localStorage.setItem('tab', kind); } catch (e) {}
+  for (const k of ['image', 'video', 'music', 'melody', 'sfx']) {
+    const b = document.getElementById('tabbtn-' + k);
+    if (b) b.classList.toggle('active', k === kind);
+  }
+  const show = (id, on) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = on ? '' : 'none';
+  };
+  const audioKind = kind === 'music' || kind === 'melody' || kind === 'sfx';
+  show('grp-prompt', true);   // the prompt box is needed on every tab
+  show('grp-negative', kind === 'image' || kind === 'video');
+  const sp = document.getElementById('sfxPresets');
+  if (sp) sp.style.display = kind === 'sfx' ? 'flex' : 'none';
+  show('sub-res', kind === 'image' || kind === 'video');
+  show('sub-frames', kind === 'video');
+  show('sub-fps', kind === 'video');
+  show('grp-quality', kind === 'image' || kind === 'video');
+  show('grp-performance', kind === 'image' || kind === 'video');
+  show('grp-music', kind === 'music');
+  show('grp-melody', kind === 'melody');
+  show('grp-sfx', kind === 'sfx');
+  fillModelSelect();
+}
+
+/* ---------- generation form ---------- */
+function fillModelSelect() {
+  const sel = $('modelSel');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  const installed = MODELS.filter(m => m.installed && m.kind === TAB);
+  if (!installed.length) {
+    sel.innerHTML = TAB === 'music'
+      ? '<option value="">— MusicGen not installed — use the Download button below —</option>'
+      : '<option value="">— no models installed yet —</option>';
+    CURRENT = null;
+    updateForm(null);
+    return;
+  }
+  for (const m of installed) {
+    const o = document.createElement('option');
+    o.value = m.id; o.textContent = m.name;
+    sel.appendChild(o);
+  }
+  if (prev && installed.some(m => m.id === prev)) sel.value = prev;
+  onModelChange();
+}
+
+function onModelChange() {
+  const id = $('modelSel').value;
+  CURRENT = MODELS.find(m => m.id === id) || null;
+  updateForm(CURRENT);
+}
+
+function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+
+function ratioLabel(w, h) {
+  const r = w / h;
+  const common = [[1, 1], [5, 4], [4, 5], [4, 3], [3, 4], [3, 2], [2, 3],
+                  [16, 9], [9, 16], [16, 10], [10, 16], [21, 9], [2, 1], [1, 2]];
+  let best = common[0], bd = 1e9;
+  for (const c of common) {
+    const d = Math.abs(r - c[0] / c[1]);
+    if (d < bd) { bd = d; best = c; }
+  }
+  return (bd < 0.02 ? '' : '≈') + `${best[0]}:${best[1]}`;
+}
+
+function buildResOptions(m) {
+  const res = $('resolution');
+  res.innerHTML = '';
+  const groups = new Map();   // "Landscape · 16:9" -> [[w,h],...]
+  for (const [w, h] of m.resolutions) {
+    const orient = w > h ? 'Landscape' : (w < h ? 'Portrait' : 'Square');
+    const label = `${orient} · ${ratioLabel(w, h)}`;
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push([w, h]);
+  }
+  for (const [label, items] of groups) {
+    const og = document.createElement('optgroup');
+    og.label = label;
+    for (const [w, h] of items) {
+      const o = document.createElement('option');
+      o.value = `${w}x${h}`;
+      o.textContent = `${w} × ${h}`;
+      o.title = resTip(m, w, h);
+      if (m.default_resolution && w === m.default_resolution[0] && h === m.default_resolution[1]) o.selected = true;
+      og.appendChild(o);
+    }
+    res.appendChild(og);
+  }
+  res.title = m.resolution_notes || 'Output size in pixels. Larger = slower and softer.';
+}
+
+let lastDefaultNegative = null;
+function setNegative(def) {
+  const el = $('negPrompt');
+  // Fill in the model's recommended default, but never overwrite user edits:
+  // replace only when the field is empty or still holds the previous default.
+  if (el.value.trim() === '' || el.value === lastDefaultNegative) el.value = def;
+  lastDefaultNegative = def;
+}
+
+function updateForm(m) {
+  const res = $('resolution'), fr = $('frames');
+  res.innerHTML = ''; fr.innerHTML = '';
+  if (!m) { $('lenLabel').textContent = 'Length'; $('steps').value = 4; return; }
+  if (m.kind === 'music') {
+    const dr = m.duration_range || [1, 30];
+    const ds = $('durSlider');
+    ds.min = dr[0]; ds.max = dr[1]; ds.value = m.default_duration || 10;
+    $('durHint').textContent = ds.value + ' s';
+    const gr = m.guidance_range || [1, 10];
+    const gs = $('guidSlider');
+    gs.min = gr[0]; gs.max = gr[1]; gs.value = m.default_guidance || 3;
+    $('guidHint').textContent = gs.value;
+    const tr = m.top_k_range || [0, 250];
+    const ts = $('topkSlider');
+    ts.min = tr[0]; ts.max = tr[1]; ts.value = m.default_top_k != null ? m.default_top_k : 250;
+    $('topkHint').textContent = ts.value === '0' ? 'default' : ts.value;
+    $('musicNote').textContent = m.kind_notes || '';
+    $('prompt').placeholder = 'describe the music… e.g. "upbeat acoustic folk with guitar and clapping"';
+    return;
+  }
+  if (m.kind === 'melody') {
+    const tr = m.tokens_range || [256, 4096];
+    const ts = $('tokSlider');
+    ts.min = tr[0]; ts.max = tr[1]; ts.value = m.default_tokens || 1536;
+    $('tokHint').textContent = ts.value + ' tokens';
+    const er = m.temperature_range || [0.1, 1.5];
+    const es = $('tempSlider');
+    es.min = er[0]; es.max = er[1]; es.value = m.default_temperature || 0.8;
+    $('tempHint').textContent = es.value;
+    const pr = m.top_p_range || [0.1, 1.0];
+    const ps = $('toppSlider');
+    ps.min = pr[0]; ps.max = pr[1]; ps.value = m.default_top_p != null ? m.default_top_p : 0.95;
+    $('toppHint').textContent = ps.value;
+    $('melodyNote').textContent = m.kind_notes || '';
+    $('prompt').placeholder = 'describe the melody… e.g. "a happy folk dance tune in D major with fiddle"';
+    return;
+  }
+  if (m.kind === 'sfx') {
+    const sr = m.seconds_range || [1, 47];
+    const ss = $('secSlider');
+    ss.min = sr[0]; ss.max = sr[1]; ss.value = m.default_seconds || 8;
+    $('secHint').textContent = ss.value + ' s';
+    const st = $('sfxSteps');
+    st.value = m.default_steps || 100;
+    st.min = m.steps_range ? m.steps_range[0] : 10;
+    st.max = m.steps_range ? m.steps_range[1] : 150;
+    $('sfxNote').textContent = m.kind_notes || '';
+    $('prompt').placeholder = 'describe the sound… e.g. "punchy hardstyle kick drum hit, distorted"';
+    return;
+  }
+  $('prompt').placeholder = 'describe what to generate…';
+  buildResOptions(m);  if (m.kind === 'video') {
+    $('lenLabel').textContent = 'Length (frames @ ' + (m.fps || 16) + ' fps)';
+    $('lenLabel').title = 'Video length in frames. 16 frames = 1 second at ' + (m.fps || 16) +
+      ' fps. Length must be 4k+1 frames — the app snaps to the nearest valid one. Longer = much slower.';
+    $('frames').title = 'Pick the video length. 961 frames = 60 s, which takes hours on this GPU.';
+    $('negLabel').title = 'Things to avoid in the video. A recommended Chinese default from the Wan authors is filled in automatically.';
+    setNegative(m.default_negative_prompt || '');
+    for (const f of m.frames_choices || [m.default_frames]) {
+      const o = document.createElement('option');
+      o.value = f; o.textContent = `${f} frames ≈ ${fmtDur(f / (m.fps || 16))}`;
+      o.title = `≈ ${fmtDur(f / (m.fps || 16))} of video (${f} frames)`;
+      if (f === m.default_frames) o.selected = true;
+      fr.appendChild(o);
+    }
+    $('fps').value = m.fps || 16;
+    $('negPrompt').disabled = false;
+  } else {
+    $('lenLabel').textContent = 'Length (images use steps)';
+    $('lenLabel').title = 'Images have no length — use Steps to control detail.';
+    $('frames').title = 'Not used for images.';
+    $('negLabel').innerHTML = 'Negative prompt <span class="hint">(things to avoid — improves sharpness)</span>';
+    $('negPrompt').disabled = false;
+    setNegative(m.default_negative_prompt || '');
+    $('negPrompt').title = 'Things to avoid in the image. A recommended default for this model is filled in — edit it freely.';
+  }
+  $('resolution').title = m.resolution_notes ||
+    'Output size in pixels. Larger = slower and softer.';
+  $('steps').value = m.default_steps;
+  $('steps').title = `Denoising steps (more = more detail, slower). Recommended for this model: ${m.default_steps}. Allowed: ${m.steps_range ? m.steps_range[0] + '–' + m.steps_range[1] : '1–50'}.`;
+  $('steps').min = m.steps_range ? m.steps_range[0] : 1;
+  $('steps').max = m.steps_range ? m.steps_range[1] : 50;
+  // GPU offload slider (LM Studio style): 0..3.9 GB, top range = headroom
+  const {u, c} = loaderSizes(m);
+  const total = u + c;
+  const [, bhi] = m.gpu_budget_range || [0, 3.9];
+  const sl = $('gpuSlider');
+  sl.min = 0;
+  sl.max = Math.max(0.05, bhi);
+  sl.step = 0.05;
+  const defB = m.gpu_budget_gb != null ? m.gpu_budget_gb : 2.5;
+  sl.value = Math.min(vramFromBudget(u, c, defB), parseFloat(sl.max));
+  $('gpuSplitHint').textContent = total ? `· model weights ${total.toFixed(2)} GB` : '';
+  sl.title = `Drag to choose how much VRAM the model may use (0–${bhi} GB; you have a 4 GB card). ` +
+    `This model's weights are ${total.toFixed(2)} GB — past that point everything fits in VRAM and the ` +
+    'extra slider range is headroom for activations and the VAE. Left edge = everything in RAM (slowest, safest).';
+  renderGpuSplit();
+}
+
+function resTip(m, w, h) {
+  const px = w * h;
+  const base = m.kind === 'video' ? 'Video at ' : 'Image at ';
+  if (px <= 640 * 640) return base + `${w}×${h} — native range, sharpest and fastest.`;
+  if (px <= 1280 * 720) return base + `${w}×${h} (HD) — works, somewhat softer, slower.`;
+  if (m.kind === 'image')
+    return base + `${w}×${h} — automatic hires-fix: sampled at native size, then upscaled and refined in 2–3 passes (slower but sharp).`;
+  return base + `${w}×${h} (FHD) — slow; quality is upscaled-looking.`;
+}
+
+function fmtDur(s) {
+  if (s < 60) return s.toFixed(0) + ' s';
+  const m = Math.floor(s / 60), r = Math.round(s % 60);
+  return `${m} min` + (r ? ` ${r} s` : '');
+}
+
+async function generate() {
+  let body;
+  if (CURRENT && CURRENT.kind === 'music') {
+    body = {
+      model_id: $('modelSel').value,
+      prompt: $('prompt').value.trim(),
+      duration: parseFloat($('durSlider').value) || 10,
+      guidance: parseFloat($('guidSlider').value) || 3,
+      top_k: parseInt($('topkSlider').value || '250'),
+      seed: $('seed').value.trim() || null,
+    };
+  } else if (CURRENT && CURRENT.kind === 'melody') {
+    body = {
+      model_id: $('modelSel').value,
+      prompt: $('prompt').value.trim(),
+      max_tokens: parseInt($('tokSlider').value || '1536'),
+      temperature: parseFloat($('tempSlider').value) || 0.8,
+      top_p: parseFloat($('toppSlider').value) || 0.95,
+      seed: $('seed').value.trim() || null,
+    };
+  } else if (CURRENT && CURRENT.kind === 'sfx') {
+    body = {
+      model_id: $('modelSel').value,
+      prompt: $('prompt').value.trim(),
+      seconds: parseFloat($('secSlider').value) || 8,
+      steps: parseInt($('sfxSteps').value || '100'),
+      seed: $('seed').value.trim() || null,
+    };
+  } else {
+    body = {
+      model_id: $('modelSel').value,
+      prompt: $('prompt').value.trim(),
+      negative_prompt: $('negPrompt').value.trim() || null,
+      resolution: $('resolution').value,
+      steps: parseInt($('steps').value || '0'),
+      seed: $('seed').value.trim() || null,
+      frames: parseInt($('frames').value || '0') || null,
+      fps: parseInt($('fps').value || '0') || null,
+      gpu_budget_gb: CURRENT ? (() => {
+        const {u, c} = loaderSizes(CURRENT);
+        return budgetFromVram(u, c, parseFloat($('gpuSlider').value) || 0);
+      })() : null,
+    };
+  }
+  const r = await fetch('/api/generate', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+  const j = await r.json();
+  if (!r.ok) { showJob(j.error || 'error', 'err'); return; }
+  showJob('job started…');
+  startPolling();
+}
+
+function showJob(text, cls) {
+  const b = $('jobBox');
+  b.textContent = text;
+  b.className = 'jobbox ' + (cls || '');
+}
+
+/* ---------- stop the running generation ---------- */
+async function stopGeneration() {
+  const b = $('stopBtn');
+  b.disabled = true;
+  b.textContent = 'stopping…';
+  showJob('stopping — interrupting the render, then unloading the model…');
+  try { await fetch('/api/stop', {method: 'POST'}); } catch (e) { showJob('stop failed: ' + e, 'err'); }
+  // polling picks up the 'stopped' state and hides the building panel
+}
+
+/* ---------- polling ---------- */
+function startPolling() {
+  if (POLL) return;
+  POLL = setInterval(pollOnce, 1500);
+  pollOnce();
+}
+
+async function pollOnce() {
+  let active = false;
+  try {
+    const st = await (await fetch('/api/status')).json();
+    // Hugging Face download progress (browser modal)
+    const hd = st.hf_download;
+    if (hd && hd.active) {
+      active = true;
+      if ($('hfModal').classList.contains('open'))
+        hfMsg(`⬇ ${hd.label || hd.repo_id} — file ${hd.file_index}/${hd.file_count}: ${hd.file || ''}`, 'ok');
+    } else if (hd && hd.done && !hd.active &&
+               HF_SEEN !== (hd.repo_id + '|' + hd.file_count + '|' + (hd.error || ''))) {
+      HF_SEEN = hd.repo_id + '|' + hd.file_count + '|' + (hd.error || '');
+      if (hd.error) hfMsg('download failed: ' + hd.error, 'err');
+      else {
+        if ($('hfModal').classList.contains('open'))
+          hfMsg('✓ download finished — model is in D:\\VIDEO\\Models and in the model list', 'ok');
+        loadModels();
+      }
+    }
+    // download progress
+    if (st.download && st.download.active) { active = true; }
+    // job progress
+    const j = st.job;
+    const dev = st.comfy && st.comfy.device ? st.comfy.device : '';
+    $('loadedBadge').textContent = st.comfy
+      ? (st.comfy.up
+          ? (dev.toLowerCase().includes('cpu')
+              ? '⚠ BACKEND ON CPU — restart the app to fix'
+              : `ComfyUI backend ✓ (${dev}, queue ${st.comfy.running + st.comfy.pending})`)
+          : 'ComfyUI backend: starting…')
+      : 'backend: ?';
+    if (j.active) {
+      active = true;
+      const pct = j.total_steps ? Math.round(j.step / j.total_steps * 100) : 0;
+      showJob(`${j.stage}: ${j.message || ''} ${j.total_steps ? '(' + pct + '%)' : ''}`);
+      showBuilding(j, pct);
+      ensureBuildPreview();
+    } else if (j.stage === 'done' && j.result) {
+      showJob(`done in ${j.elapsed}s → ${j.result}`, 'ok');
+      loadOutputs();
+      showLatest('/' + j.result.replace(/^\/+/, ''), `finished in ${j.elapsed}s`);
+    } else if (j.stage === 'stopped') {
+      hideBuilding();
+      showJob('stopped — model unloaded from VRAM', 'warn');
+    } else if (j.stage === 'error') {
+      hideBuilding();
+      showJob('error: ' + (j.error || 'unknown'), 'err');
+    }
+    renderSys(st.sys);
+  } catch (e) { /* server restarting? */ }
+  // refresh model list while downloads run
+  if (document.querySelector('.tag.image') && !document.querySelector('#models .pbar')) active = active || false;
+  const downloading = MODELS.some(m => m.status === 'downloading');
+  if (downloading || active) { /* keep polling */ }
+  else { clearInterval(POLL); POLL = null; stopBuildPreview(); }
+  if (downloading) loadModels();
+}
+
+/* ---------- GPU offload slider (LM Studio style) ---------- */
+function loaderSizes(m) {
+  const f = role => (m.files || []).find(x => x.role === role);
+  return { u: (f('unet') || {}).size_gb || 0, c: (f('clip') || {}).size_gb || 0,
+           v: (f('vae') || {}).size_gb || 0 };
+}
+/* budget applies per loader node: vram = min(unet,budget) + min(clip,budget) */
+function vramFromBudget(u, c, b) { return Math.min(u, b) + Math.min(c, b); }
+function budgetFromVram(u, c, s) {
+  if (s >= u + c - 1e-9) return Math.max(u, c);   // whole model in VRAM
+  if (s >= 2 * c) return s - c;
+  return Math.max(0, s / 2);
+}
+
+function renderGpuSplit() {
+  const m = CURRENT;
+  if (!m) return;
+  const {u, c} = loaderSizes(m);
+  const total = u + c;
+  const s = parseFloat($('gpuSlider').value) || 0;
+  const eff = Math.min(s, total);
+  const pct = total > 0 ? Math.min(100, Math.round(s / total * 100)) : 0;
+  $('gpuBarFill').style.width = pct + '%';
+  if (s > total + 1e-9) {
+    $('gpuVramTxt').textContent = `GPU: all ${total.toFixed(2)} GB weights + ${(s - total).toFixed(2)} GB headroom`;
+  } else {
+    $('gpuVramTxt').textContent = `GPU: ${s.toFixed(2)} GB (${pct}%)`;
+  }
+  $('gpuRamTxt').textContent = `RAM target: ${(total - eff).toFixed(2)} GB offloaded`;
+}
+
+function renderSys(s) {
+  if (!s) return;
+  if (s.vram_total_gb) {
+    const pct = Math.round(s.vram_used_gb / s.vram_total_gb * 100);
+    $('statVram').textContent = `VRAM ${s.vram_used_gb} / ${s.vram_total_gb} GB (${pct}%)`;
+    $('statVram').style.color = pct >= 90 ? 'var(--err)' : (pct >= 75 ? 'var(--warn)' : '');
+  }
+  if (s.ram_total_gb) {
+    const pct = Math.round(s.ram_used_gb / s.ram_total_gb * 100);
+    $('statRam').textContent = `RAM ${s.ram_used_gb} / ${s.ram_total_gb} GB (${pct}%)`;
+    $('statRam').style.color = pct >= 90 ? 'var(--err)' : (pct >= 75 ? 'var(--warn)' : '');
+  }
+  if (s.cpu_percent != null) $('statCpu').textContent = `CPU ${Math.round(s.cpu_percent)}%`;
+}
+
+/* ---------- current build / latest result ---------- */
+let PREV_TIMER = null;
+
+function ensureBuildPreview() {
+  if (!PREV_TIMER) PREV_TIMER = setInterval(refreshBuildPreview, 900);
+  refreshBuildPreview();
+}
+
+function stopBuildPreview() {
+  if (PREV_TIMER) { clearInterval(PREV_TIMER); PREV_TIMER = null; }
+  $('buildPreviewWrap').style.display = 'none';
+}
+
+function refreshBuildPreview() {
+  const img = $('buildPreview');
+  const next = '/api/preview?t=' + Date.now();
+  img.onerror = () => { $('buildPreviewWrap').style.display = 'none'; };
+  img.onload = () => {
+    $('buildPreviewWrap').style.display = 'block';
+    const cap = $('buildPreviewCap');
+    cap.textContent = $('previewTitle').textContent.includes('video')
+      ? 'live preview — video frames appear as they render' : 'live preview — approximate during denoising';
+  };
+  img.src = next;
+}
+
+function showBuilding(j, pct) {
+  $('buildingPanel').style.display = 'block';
+  $('buildingBox').style.display = 'block';
+  const sb = $('stopBtn');
+  sb.disabled = false;
+  sb.textContent = '■ Stop generating';
+  const what = j.kind === 'video' ? 'video' : (j.kind === 'music' ? 'music'
+              : (j.kind === 'melody' ? 'melody' : (j.kind === 'sfx' ? 'sound effect' : 'image')));
+  $('previewTitle').textContent = `Currently generating — ${what}`;
+  $('buildStage').textContent = `${j.stage}: ${j.message || ''} — step ${j.step || 0}/${j.total_steps || '?'} (${pct}%)`;
+  let etaTxt = 'estimating time…';
+  if (j.stage === 'generating' && j.step > 0 && j.elapsed) {
+    const eta = j.elapsed / j.step * (j.total_steps - j.step);
+    etaTxt = `≈ ${fmtDur(eta)} remaining (started ${fmtDur(j.elapsed)} ago)`;
+  } else if (j.stage !== 'generating') {
+    etaTxt = j.kind === 'music' ? 'loading MusicGen into GPU… composing starts after that'
+                                : 'loading model into GPU… first steps start after that';
+  }
+  $('buildEta').textContent = etaTxt;
+  const pl = j.placement || [];
+  const ROLE_NAME = {unet: 'transformer', clip: 'text encoder', vae: 'VAE', upscale: 'upscaler'};
+  const fmtMb = mb => mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : Math.round(mb) + ' MB';
+  if (typeof pl === 'string' && pl) {
+    $('buildPlacement').textContent = 'model placement: ' + pl;
+  } else if (pl.length) {
+    $('buildPlacement').textContent = 'model placement: ' + pl.map(p => {
+      const role = ROLE_NAME[p.role] || p.model;
+      return p.vram_mb > 0 ? `${role} in VRAM ${fmtMb(p.vram_mb)}`
+                           : `${role} in RAM ${fmtMb(p.ram_mb || 0)} (too big for free VRAM — streamed)`;
+    }).join(' · ');
+  } else {
+    $('buildPlacement').textContent = 'model placement: —';
+  }
+}
+
+function hideBuilding() {
+  stopBuildPreview();
+  $('buildingPanel').style.display = 'none';
+}
+
+function showLatest(url, meta) {
+  hideBuilding();
+  const box = $('latestMedia');
+  if (AUDIO_RE.test(url)) {
+    box.innerHTML = `<div style="text-align:center"><div style="font-size:44px">${url.includes('/melody/') ? '🎼' : '🔊'}</div>
+      <audio src="${url}?t=${Date.now()}" controls autoplay></audio></div>`;
+    box.firstElementChild.title = meta || '';
+  } else if (VIDEO_RE.test(url)) {
+    box.innerHTML = `<video src="${url}?t=${Date.now()}" controls autoplay muted loop playsinline></video>`;
+    wireViewer(box.firstElementChild, url, meta);
+  } else {
+    box.innerHTML = `<img src="${url}?t=${Date.now()}" alt="latest result" title="Click to open in the viewer">`;
+    wireViewer(box.firstElementChild, url, meta);
+  }
+  $('latestMeta').innerHTML = meta
+    ? `${meta} · <a href="${url}" target="_blank">open full size ↗</a>`
+    : `<a href="${url}" target="_blank">open full size ↗</a>`;
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ---------- outputs ---------- */
+async function loadOutputs() {
+  const items = await (await fetch('/api/outputs')).json();
+  $('outCount').textContent = items.length;
+  if (items.length && !$('latestMedia').innerHTML) {
+    const it = items[0];  // newest first
+    const cap = it.meta && it.meta.params
+      ? `${it.kind} · ${it.meta.model.split('/').pop()} · seed ${it.meta.params.seed}`
+      : it.name;
+    showLatest(it.url, cap);
+  }
+  const g = $('outputs');
+  if (!items.length) { g.innerHTML = '<div class="empty">No outputs yet.</div>'; return; }
+  g.innerHTML = '';
+  for (const it of items.slice(0, 60)) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const cap = it.meta && it.meta.params
+      ? `${it.kind} · ${it.meta.model.split('/').pop()} · seed ${it.meta.params.seed} · ${it.meta.elapsed_s}s`
+      : it.name;
+    const media = it.kind === 'image'
+      ? `<img src="${it.url}" loading="lazy" alt="" title="Click to open in the viewer">`
+      : AUDIO_RE.test(it.url)
+        ? `<div style="text-align:center; font-size:34px; padding:14px 0 2px">${it.kind === 'melody' ? '🎼' : it.kind === 'sfx' ? '🥁' : '🎵'}</div><audio src="${it.url}" controls preload="metadata"></audio>`
+        : `<video src="${it.url}" controls preload="metadata" title="Click the video area to open in the viewer"></video>`;
+    card.innerHTML = `${media}<div class="cap"><a href="${it.url}" target="_blank" title="${it.name} — click to open full size in a separate browser window" style="display:block">${cap}</a></div>`;
+    wireViewer(card.querySelector('img, video'), it.url, cap);
+    card.title = it.meta && it.meta.params
+      ? `${it.kind} · model ${it.meta.model} · prompt: "${String(it.meta.params.prompt).replace(/"/g, '&quot;')}" · seed ${it.meta.params.seed} · ${it.meta.elapsed_s}s`
+      : it.name;
+    g.appendChild(card);
+  }
+}
+
+async function unloadModel() {
+  await fetch('/api/unload', {method: 'POST'});
+  $('loadedBadge').textContent = 'ComfyUI backend ✓ (VRAM freed)';
+  showJob('VRAM freed — models unloaded');
+}
+
+async function openFolder() {
+  try {
+    const r = await fetch('/api/open-folder', {method: 'POST'});
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      showJob(j.error || 'could not open output folder', 'err');
+    }
+  } catch (e) { showJob('could not open output folder', 'err'); }
+}
+
+/* ---------- left panel toggle ---------- */
+function toggleModels() {
+  const hidden = document.querySelector('main').classList.toggle('hide-models');
+  $('toggleModelsBtn').textContent = hidden ? '▶ Show models' : '◀ Hide models';
+  try { localStorage.setItem('hideModels', hidden ? '1' : '0'); } catch (e) {}
+}
+(function restorePanel() {
+  try {
+    if (localStorage.getItem('hideModels') === '1') {
+      document.querySelector('main').classList.add('hide-models');
+      const b = document.getElementById('toggleModelsBtn');
+      if (b) b.textContent = '▶ Show models';
+    }
+  } catch (e) {}
+})();
+
+/* ---------- outputs panel toggle ---------- */
+function toggleOutputs() {
+  const hidden = document.querySelector('main').classList.toggle('hide-outputs');
+  $('toggleOutputsBtn').textContent = hidden ? '▶ Show outputs' : '◀ Hide outputs';
+  try { localStorage.setItem('hideOutputs', hidden ? '1' : '0'); } catch (e) {}
+}
+(function restoreOutputs() {
+  try {
+    if (localStorage.getItem('hideOutputs') === '1') {
+      document.querySelector('main').classList.add('hide-outputs');
+      const b = document.getElementById('toggleOutputsBtn');
+      if (b) b.textContent = '▶ Show outputs';
+    }
+  } catch (e) {}
+})();
+
+/* ---------- standalone viewer ---------- */
+const VIDEO_RE = /\.(mp4|webm|gif)$/i;
+const AUDIO_RE = /\.(wav|mp3)$/i;
+
+function openViewer(url, caption) {
+  $('lbMedia').innerHTML = AUDIO_RE.test(url)
+    ? `<div style="text-align:center"><div style="font-size:60px">🎵</div>
+       <audio src="${url}?t=${Date.now()}" controls autoplay></audio></div>`
+    : VIDEO_RE.test(url)
+      ? `<video src="${url}?t=${Date.now()}" controls autoplay></video>`
+      : `<img src="${url}?t=${Date.now()}" alt="">`;
+  $('lbCap').textContent = caption || url.split('/').pop();
+  $('lbOpenWin').href = url;
+  $('lightbox').classList.add('open');
+}
+
+function closeViewer() {
+  $('lightbox').classList.remove('open');
+  $('lbMedia').innerHTML = '';   // stops video playback
+}
+
+$('lightbox').addEventListener('click', e => {
+  if (e.target === $('lightbox') || e.target.id === 'lbCap') closeViewer();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('lightbox').classList.contains('open')) closeViewer();
+});
+
+function wireViewer(el, url, caption) {
+  if (!el) return;
+  el.addEventListener('click', () => openViewer(url, caption));
+}
+
+/* ---------- SFX prompt presets (synths, loops, drums) ---------- */
+function sfxPreset(btn, prompt, seconds) {
+  $('prompt').value = prompt;
+  const ss = $('secSlider');
+  ss.value = seconds;
+  $('secHint').textContent = seconds + ' s';
+  for (const b of document.querySelectorAll('#sfxPresets .preset'))
+    b.style.borderColor = '';
+  if (btn) btn.style.borderColor = 'var(--accent)';
+}
+
+/* ---------- Hugging Face browser ---------- */
+let HF_REPO = null;
+let HF_FILES = [];
+let HF_SEEN = null;
+
+function hfMsg(text, cls) {
+  const b = $('hfMsg');
+  b.textContent = text;
+  b.className = 'jobbox ' + (cls || '');
+  b.style.display = text ? 'block' : 'none';
+}
+
+function openHf() { $('hfModal').classList.add('open'); $('hfQuery').focus(); }
+function closeHf() { $('hfModal').classList.remove('open'); }
+$('hfModal').addEventListener('click', e => { if (e.target === $('hfModal')) closeHf(); });
+
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+async function hfSearch() {
+  const q = $('hfQuery').value.trim();
+  if (!q) return;
+  const box = $('hfResults');
+  box.innerHTML = '<div class="empty">searching huggingface.co…</div>';
+  $('hfFiles').innerHTML = '';
+  hfMsg('', '');
+  try {
+    const r = await fetch('/api/hf-search?q=' + encodeURIComponent(q));
+    const j = await r.json();
+    if (!r.ok) { box.innerHTML = ''; hfMsg(j.error || 'search failed', 'err'); return; }
+    if (!j.length) { box.innerHTML = '<div class="empty">no models found for that search</div>'; return; }
+    box.innerHTML = '';
+    for (const it of j) {
+      const div = document.createElement('div');
+      div.className = 'hfRepo';
+      div.innerHTML = `<div style="flex:1"><b>${esc(it.repo_id)}</b>
+        <div class="meta">${esc(it.pipeline_tag || '?')} · ⬇ ${it.downloads || 0} · ♥ ${it.likes || 0}${it.tags && it.tags.length ? ' · ' + esc(it.tags.join(', ')) : ''}</div></div>
+        <button class="btn small" onclick="hfFiles('${esc(it.repo_id)}')" title="List the files of this repo to pick what to download">Files</button>
+        <button class="btn ghost small" onclick="hfOpenWin('${esc(it.repo_id)}')" title="Opens this repo on huggingface.co in a separate browser window">Open ↗</button>`;
+      box.appendChild(div);
+    }
+  } catch (e) { box.innerHTML = ''; hfMsg('search failed: ' + e, 'err'); }
+}
+
+function hfOpenWin(repo) { window.open('https://huggingface.co/' + repo + '/tree/main', '_blank'); }
+
+function guessFamily(repo) {
+  const s = repo.toLowerCase();
+  if (s.includes('musicgen') || s.includes('text-to-audio')) return 'musicgen';
+  if (s.includes('wan') || s.includes('text-to-video')) return 'wan';
+  return 'sd15';
+}
+
+async function hfFiles(repo) {
+  HF_REPO = repo;
+  const box = $('hfFiles');
+  box.innerHTML = '<div class="empty">loading file list…</div>';
+  try {
+    const r = await fetch('/api/hf-files?repo=' + encodeURIComponent(repo));
+    const j = await r.json();
+    if (!r.ok) { box.innerHTML = ''; hfMsg(j.error || 'file lookup failed', 'err'); return; }
+    HF_FILES = j.files || [];
+    if (!HF_FILES.length) { box.innerHTML = '<div class="empty">this repo has no downloadable files</div>'; return; }
+    const fam = guessFamily(repo);
+    const ggufs = HF_FILES.filter(f => f.path.toLowerCase().endsWith('.gguf'));
+    const biggest = ggufs.slice().sort((a, b) => b.size - a.size)[0];
+    const totalGb = HF_FILES.reduce((s, f) => s + (f.size || 0), 0) / 1e9;
+    let html = `<div class="hfRow" style="margin-top:10px">
+      <b style="flex:1">${esc(repo)}</b>
+      <label style="margin:0">Use as:</label>
+      <select id="hfFamily" style="width:auto" title="Which pipeline the downloaded model should be registered as. SD1.5 = image, Wan = video, MusicGen = music.">
+        <option value="sd15"${fam === 'sd15' ? ' selected' : ''}>Image (SD1.5 family)</option>
+        <option value="wan"${fam === 'wan' ? ' selected' : ''}>Video (Wan family)</option>
+        <option value="musicgen"${fam === 'musicgen' ? ' selected' : ''}>Music (MusicGen)</option>
+      </select>
+      <input type="text" id="hfName" placeholder="model name (optional)" style="width:170px"
+             title="Name shown in the model list after download. Empty = derived from the repo.">
+      <button class="btn" onclick="hfDownload()" title="Downloads the selected files into D:\VIDEO\Models and registers the model.">⬇ Download selected</button>
+    </div>
+    <div class="meta" style="color:var(--dim); font-size:12px; margin-bottom:6px">license: ${esc(j.license || 'unknown')} · repo total ${totalGb.toFixed(2)} GB · files land in D:\\VIDEO\\Models</div>`;
+    HF_FILES.forEach((f, i) => {
+      const check = fam === 'musicgen' ? true : (biggest && f.path === biggest.path);
+      html += `<div class="hfFile"><input type="checkbox" data-i="${i}"${check ? ' checked' : ''}>
+        <span style="flex:1" title="${esc(f.path)}">${esc(f.path)}</span><span class="sz">${f.size_gb} GB</span></div>`;
+    });
+    box.innerHTML = html;
+  } catch (e) { box.innerHTML = ''; hfMsg('file lookup failed: ' + e, 'err'); }
+}
+
+async function hfDownload() {
+  const checked = [...document.querySelectorAll('#hfFiles input[type=checkbox]:checked')]
+    .map(c => HF_FILES[+c.dataset.i]).filter(Boolean);
+  if (!checked.length) { hfMsg('select at least one file first', 'err'); return; }
+  const body = {
+    repo_id: HF_REPO,
+    family: $('hfFamily').value,
+    name: ($('hfName').value || '').trim() || null,
+    files: checked.map(f => f.path),
+  };
+  const totalGb = checked.reduce((s, f) => s + (f.size || 0), 0) / 1e9;
+  try {
+    const r = await fetch('/api/hf-download', {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok) { hfMsg(j.error || 'download could not start', 'err'); return; }
+    hfMsg(`download started — ${checked.length} file(s), ${totalGb.toFixed(2)} GB`, 'ok');
+    startPolling();
+  } catch (e) { hfMsg('download could not start: ' + e, 'err'); }
+}
+
+/* ---------- boot ---------- */
+let SIMPLE = true;
+try { SIMPLE = (localStorage.getItem('mode') || 'simple') !== 'advanced'; } catch (e) {}
+setMode(SIMPLE);
+switchTab(TAB);
+loadHardware();
+loadModels();
+loadOutputs();
+pollOnce();
+</script>
+</body>
+</html>

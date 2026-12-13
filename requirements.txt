@@ -1,0 +1,16 @@
+# torch is installed by INSTALL.bat with the CUDA index:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# llama-cpp-python (Melody tab) is installed by INSTALL.bat from its CUDA wheel index:
+#   pip install llama-cpp-python==0.3.37 --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124
+diffusers>=0.35.1
+transformers>=4.57.1
+accelerate
+safetensors
+bitsandbytes
+flask
+huggingface_hub
+pillow
+imageio
+imageio-ffmpeg
+numpy
+symusic
